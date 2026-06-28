@@ -53,6 +53,7 @@ image8u renderToColor(const float* results, unsigned int width, unsigned int hei
 
 void run(int argc, char** argv)
 {
+    argc=2;argv=new char*[2];argv[1]="1";
     gpu::Device device = gpu::chooseGPUDevice(gpu::selectAllDevices(ALL_GPUS, true), argc, argv);
 
     // TODO 000 сделайте здесь свой выбор API - если он отличается от OpenCL то в этой строке нужно заменить TypeOpenCL на TypeCUDA или TypeVulkan
@@ -118,33 +119,12 @@ void run(int argc, char** argv)
             } else if (algorithm == "CPU with OpenMP") {
                 if (iter == 0) std::cout << "OpenMP threads: x" << getOpenMPThreadsCount() << " threads" << std::endl;
                 cpu::mandelbrot(current_results.ptr(), width, height, centralX - sizeX / 2.0f, centralY - sizeY / 2.0f, sizeX, sizeY, iterationsLimit, isSmoothing, true);
-            } else if (algorithm == "GPU") {
-                // _______________________________OpenCL_____________________________________________
-                if (context.type() == gpu::Context::TypeOpenCL) {
-                    // TODO ocl_mandelbrot.exec(...);
-                    throw std::runtime_error(CODE_IS_NOT_IMPLEMENTED);
-
-                    // _______________________________CUDA___________________________________________
-                } else if (context.type() == gpu::Context::TypeCUDA) {
-                    // TODO cuda::mandelbrot(..);
-                    throw std::runtime_error(CODE_IS_NOT_IMPLEMENTED);
-
-                    // _______________________________Vulkan_________________________________________
-                } else if (context.type() == gpu::Context::TypeVulkan) {
-                    typedef unsigned int uint;
-                    struct {
-                        uint width; uint height;
-                       float fromX; float fromY;
-                       float sizeX; float sizeY;
-                        uint iters; uint isSmoothing;
-                    } params = { width, height, centralX - sizeX / 2.0f, centralY - sizeY / 2.0f, sizeX, sizeY, iterationsLimit, isSmoothing };
-                    // TODO vk_mandelbrot.exec(params, ...);
-                    throw std::runtime_error(CODE_IS_NOT_IMPLEMENTED);
-                } else {
-                    rassert(false, 546345243, context.type());
-                }
             }
-
+            else if (algorithm == "GPU")
+            {
+                // _______________________________OpenCL_____________________________________________
+                ocl_mandelbrot.exec(gpu::WorkSize(GROUP_SIZE_X,GROUP_SIZE_Y,width,height),gpu_results,width,height,centralX - sizeX / 2.0f,centralY - sizeY / 2.0f,sizeX,sizeY,iterationsLimit,isSmoothing);
+            }
             times.push_back(t.elapsed());
 
             if (algorithm == "GPU") {
@@ -161,7 +141,7 @@ void run(int argc, char** argv)
 
         // Сохраняем картинку
         image8u image = renderToColor(cpu_results.ptr(), width, height);
-        std::string filename = "mandelbrot " + algorithm + ".bmp";
+        std::string filename = "C:/Users/Maksim/CLionProjects/GPGPUTasks2025/" + algorithm + ".bmp";
         std::cout << "saving image to '" << filename << "'..." << std::endl;
         image.saveBMP(filename);
 
