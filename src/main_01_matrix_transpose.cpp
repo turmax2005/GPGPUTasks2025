@@ -14,6 +14,7 @@
 
 void run(int argc, char** argv)
 {
+    argc=2;argv=new char*[2];argv[1]="1";
     gpu::Device device = gpu::chooseGPUDevice(gpu::selectAllDevices(ALL_GPUS, true), argc, argv);
 
     // TODO 000 сделайте здесь свой выбор API - если он отличается от OpenCL то в этой строке нужно заменить TypeOpenCL на TypeCUDA или TypeVulkan
@@ -71,41 +72,15 @@ void run(int argc, char** argv)
         for (int iter = 0; iter < 10; ++iter) {
             timer t;
 
-            throw std::runtime_error(CODE_IS_NOT_IMPLEMENTED); // TODO remove me
             // _______________________________OpenCL_____________________________________________
-            if (context.type() == gpu::Context::TypeOpenCL) {
-                if (algorithm == "01 naive transpose (non-coalesced)") {
-                    ocl_matrix01TransposeNaive.exec(gpu::WorkSize(1, 1, w, h), input_matrix_gpu, output_matrix_gpu, w, h);
-                } else if (algorithm == "02 transpose via local memory (coalesced)") {
-                    ocl_matrix02TransposeCoalescedViaLocalMemory.exec(gpu::WorkSize(1, 1, w, h), input_matrix_gpu, output_matrix_gpu, w, h);
-                } else {
-                    rassert(false, 652345234321, algorithm, algorithm_index);
+            if (algorithm == "01 naive transpose (non-coalesced)") {
+                    ocl_matrix01TransposeNaive.exec(gpu::WorkSize(16, 16, w, h), input_matrix_gpu, output_matrix_gpu, w, h);
                 }
-                // _______________________________CUDA___________________________________________
-            } else if (context.type() == gpu::Context::TypeCUDA) {
-                if (algorithm == "01 naive transpose (non-coalesced)") {
-                    cuda::matrix_transpose_naive(gpu::WorkSize(GROUP_SIZE, 1, w, h), input_matrix_gpu, output_matrix_gpu, w, h);
-                } else if (algorithm == "02 transpose via local memory (coalesced)") {
-                    cuda::matrix_transpose_coalesced_via_local_memory(gpu::WorkSize(GROUP_SIZE_X, GROUP_SIZE_Y, w, h), input_matrix_gpu, output_matrix_gpu, w, h);
-                } else {
-                    rassert(false, 652345234321, algorithm, algorithm_index);
+            else if (algorithm == "02 transpose via local memory (coalesced)")
+                {
+                    //rassert(false,1093843302);
+                    ocl_matrix02TransposeCoalescedViaLocalMemory.exec(gpu::WorkSize(16, 16, w, h), input_matrix_gpu, output_matrix_gpu, w, h);
                 }
-                // _______________________________Vulkan_________________________________________
-            } else if (context.type() == gpu::Context::TypeVulkan) {
-                struct {
-                    unsigned int w;
-                    unsigned int h;
-                } params = {w, h};
-                if (algorithm == "01 naive transpose (non-coalesced)") {
-                    vk_matrix01TransposeNaive.exec(params, gpu::WorkSize(1, 1, w, h), input_matrix_gpu, output_matrix_gpu);
-                } else if (algorithm == "02 transpose via local memory (coalesced)") {
-                    vk_matrix02TransposeCoalescedViaLocalMemory.exec(params, gpu::WorkSize(1, 1, w, h), input_matrix_gpu, output_matrix_gpu);
-                } else {
-                    rassert(false, 652345234321, algorithm, algorithm_index);
-                }
-            } else {
-                rassert(false, 546345243, context.type());
-            }
 
             times.push_back(t.elapsed());
         }
@@ -114,12 +89,13 @@ void run(int argc, char** argv)
         // Вычисляем достигнутую эффективную пропускную способность алгоритма (из соображений что мы отработали в один проход по входному массиву)
         double memory_size_gb = 2.0 * sizeof(float) * w * h / 1024.0 / 1024.0 / 1024.0;
         std::cout << "median effective algorithm bandwidth: " << memory_size_gb / stats::median(times) << " GB/s" << std::endl;
-
+        /// 19.3569 GB/s у naive
+        /// 30.9448 GB/s у coalesced (у меня не CUDA, а просто графический ускоритель)
         // Сверяем результат
         std::vector<float> results = output_matrix_gpu.readVector(); // input matrix: w x h -> output matrix: h x w
         for (size_t j = 0; j < h; ++j) {
             for (size_t i = 0; i < w; ++i) {
-                rassert(results[i * h + j] == input_cpu[j * w + i], 6573452432, i, j);
+                rassert(results[i * h + j] == input_cpu[j * w + i], 6573452432, i, j, input_cpu[j*w+i],results[i*h+j]);
             }
         }
     }
